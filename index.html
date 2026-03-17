@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Classeur Paysagiste</title>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+<style>
+body {
+  margin:0;
+  font-family:'Segoe UI',sans-serif;
+  background:#f8fafc;
+  display:flex;
+  height:100vh;
+  overflow:hidden;
+}
+
+/* SIDEBAR */
+.sidebar {
+  width:280px;
+  background:#1b4332;
+  color:#fff;
+  display:flex;
+  flex-direction:column;
+}
+
+.sidebar h2 {
+  padding:20px;
+  margin:0;
+  background:#081c15;
+}
+
+.sidebar input {
+  margin:10px;
+  padding:10px;
+  border:none;
+  border-radius:8px;
+}
+
+.sidebar button {
+  margin:10px;
+  padding:12px;
+  border:none;
+  background:#2d6a4f;
+  color:#fff;
+  border-radius:8px;
+  cursor:pointer;
+  font-weight:bold;
+}
+
+.sidebar button:hover {
+  background:#40916c;
+}
+
+.client-item {
+  padding:12px;
+  border-bottom:1px solid rgba(255,255,255,0.1);
+  cursor:pointer;
+}
+
+.client-item:hover {
+  background:#2d6a4f;
+}
+
+/* MAIN */
+.main {
+  flex:1;
+  padding:30px;
+  overflow:auto;
+}
+
+/* CARD */
+.card {
+  background:#fff;
+  padding:25px;
+  border-radius:16px;
+  box-shadow:0 5px 20px rgba(0,0,0,0.05);
+  transition:0.2s;
+}
+
+.card:hover {
+  transform:translateY(-3px);
+}
+
+/* INPUT */
+input, textarea {
+  width:100%;
+  padding:12px;
+  margin:8px 0;
+  border-radius:8px;
+  border:1px solid #ddd;
+}
+
+/* BUTTON */
+button.primary {
+  background:#52b788;
+  color:#fff;
+  border:none;
+  padding:12px;
+  border-radius:8px;
+  font-weight:bold;
+}
+
+/* AGENDA */
+.calendar {
+  margin-top:30px;
+}
+
+.event {
+  padding:12px;
+  margin:8px 0;
+  background:#d8f3dc;
+  border-left:5px solid #52b788;
+  border-radius:8px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="sidebar">
+  <h2>🌿 Clients</h2>
+  <input type="text" id="search" placeholder="Rechercher...">
+  <button onclick="showForm()"><i class="fa fa-plus"></i> Nouveau</button>
+  <div id="clientList"></div>
+</div>
+
+<div class="main" id="mainContent">
+  <h1 style="color:#1b4332">Gestion clients</h1>
+  <p>Bienvenue dans votre outil paysagiste</p>
+</div>
+
+<script>
+let clients = JSON.parse(localStorage.getItem('clients') || '[]');
+
+/* SAVE */
+function save(){
+  localStorage.setItem('clients', JSON.stringify(clients));
+  renderClients();
+}
+
+/* LISTE */
+function renderClients(filter=""){
+  const list = document.getElementById('clientList');
+  list.innerHTML="";
+
+  clients
+  .filter(c =>
+    c.name.toLowerCase().includes(filter.toLowerCase()) ||
+    c.desc.toLowerCase().includes(filter.toLowerCase())
+  )
+  .forEach((c,i)=>{
+    const div=document.createElement('div');
+    div.className='client-item';
+    div.innerText=c.name;
+    div.onclick=()=>showClient(i);
+    list.appendChild(div);
+  });
+}
+
+/* SEARCH */
+document.getElementById('search').addEventListener('input',e=>{
+  renderClients(e.target.value);
+});
+
+/* FORM */
+function showForm(){
+  document.getElementById('mainContent').innerHTML=`
+  <div class="card">
+  <h2>Nouveau dossier</h2>
+  <input id="name" placeholder="Nom du client">
+  <label><input type="checkbox" id="creation"> Création</label><br>
+  <label><input type="checkbox" id="entretien"> Entretien</label>
+  <textarea id="desc" placeholder="Description"></textarea>
+  <input type="date" id="date">
+  <label>Facture<input type="file" id="facture"></label>
+  <label>Signature<input type="file" id="signature"></label>
+  <button class="primary" onclick="addClient()">Valider</button>
+  </div>`;
+}
+
+/* BASE64 */
+function toBase64(file){
+  return new Promise(res=>{
+    const reader=new FileReader();
+    reader.onload=()=>res(reader.result);
+    reader.readAsDataURL(file);
+  });
+}
+
+/* ADD */
+async function addClient(){
+  const client={
+    name:document.getElementById('name').value,
+    creation:document.getElementById('creation').checked,
+    entretien:document.getElementById('entretien').checked,
+    desc:document.getElementById('desc').value,
+    date:document.getElementById('date').value,
+    facture:null,
+    signature:null
+  };
+
+  const f=document.getElementById('facture').files[0];
+  const s=document.getElementById('signature').files[0];
+
+  if(f) client.facture = await toBase64(f);
+  if(s) client.signature = await toBase64(s);
+
+  clients.push(client);
+  save();
+
+  document.getElementById('mainContent').innerHTML = "<h2>Dossier ajouté ✅</h2>";
+}
+
+/* SHOW */
+function showClient(i){
+  const c=clients[i];
+
+  document.getElementById('mainContent').innerHTML=`
+  <div class="card">
+  <h2>${c.name}</h2>
+  <p><b>Type :</b> ${c.creation?'Création ':''}${c.entretien?'Entretien':''}</p>
+  <p>${c.desc}</p>
+  <p><b>Date :</b> ${c.date}</p>
+
+  ${c.facture?`<img src="${c.facture}" style="width:100%;max-width:300px;cursor:pointer" onclick="window.open(this.src)">`:''}
+  ${c.signature?`<img src="${c.signature}" style="width:100%;max-width:300px;cursor:pointer" onclick="window.open(this.src)">`:''}
+
+  <br><br>
+
+  <button onclick="editClient(${i})">Modifier</button>
+  <button onclick="deleteClient(${i})" style="background:#ef4444;color:#fff;">Supprimer</button>
+
+  <br><br>
+
+  <a href="${googleLink(c)}" target="_blank">
+    <button style="background:#2d6a4f;color:white;border:none;padding:10px;border-radius:8px;">
+    Ajouter au planning
+    </button>
+  </a>
+
+  </div>
+  `;
+
+  renderCalendar();
+}
+
+/* DELETE */
+function deleteClient(i){
+  if(confirm("Supprimer ce dossier ?")){
+    clients.splice(i,1);
+    save();
+    document.getElementById('mainContent').innerHTML="<h2>Supprimé</h2>";
+  }
+}
+
+/* EDIT */
+function editClient(i){
+  const c=clients[i];
+
+  document.getElementById('mainContent').innerHTML=`
+  <div class="card">
+  <h2>Modifier</h2>
+  <input id="name" value="${c.name}">
+  <textarea id="desc">${c.desc}</textarea>
+  <input type="date" id="date" value="${c.date}">
+  <button class="primary" onclick="updateClient(${i})">Enregistrer</button>
+  </div>`;
+}
+
+/* UPDATE */
+function updateClient(i){
+  clients[i].name=document.getElementById('name').value;
+  clients[i].desc=document.getElementById('desc').value;
+  clients[i].date=document.getElementById('date').value;
+
+  save();
+  showClient(i);
+}
+
+/* GOOGLE */
+function googleLink(c){
+  const date=c.date.replace(/-/g,'');
+  return `https://www.google.com/calendar/render?action=TEMPLATE&text=${c.name}&dates=${date}/${date}&details=${c.desc}`;
+}
+
+/* CALENDAR */
+function renderCalendar(){
+  const main=document.getElementById('mainContent');
+
+  const old=document.querySelector('.calendar');
+  if(old) old.remove();
+
+  const cal=document.createElement('div');
+  cal.className='calendar';
+  cal.innerHTML='<h2>Agenda</h2>';
+
+  clients
+  .filter(c=>c.date)
+  .sort((a,b)=>a.date.localeCompare(b.date))
+  .forEach(c=>{
+    const div=document.createElement('div');
+    div.className='event';
+    div.innerText=c.date+' - '+c.name;
+    cal.appendChild(div);
+  });
+
+  main.appendChild(cal);
+}
+
+/* INIT */
+renderClients();
+</script>
+
+</body>
+</html>
